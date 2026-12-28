@@ -1,151 +1,70 @@
-# Электронная зубофрезерная делительная голова
+# Electronic Dividing Head
 
+Arduino-based electronic dividing head for gear hobbing, rotary indexing and manual positioning. A spindle encoder supplies pulses; a STEP/DIR driver turns the workpiece through a mechanical transmission. The controller acts as an electronic gear between the spindle and the workpiece.
 
-Реализация электронной зубофрезерной делительной головы на Ардуино.
-Принцип работы: Арудино выступает электронным редуктором между шпинделем и УДГ. Импульсы с энкодера (установленного на шпинделе) обрабатываются и преобразуются (согласно требуемого коэффициента редукции) в сигналы для шагового двигателя (установленного на УДГ). 
-Для успешного запуска проекта необходима настройка и соединение вместе трех компонентов: механических, электронных и программных.
+**Version 2.0.0-rc.1** — mathematical algorithms and host-side firmware simulations verified. AVR compilation, electrical timing measurements and machine acceptance tests are still required. This is not a safety-rated controller.
 
-### Основной функционал:
- - Нарезание шестеренок червячной фрезой
- - Деление окружности на части (для нарезания шестенок дисковой фрезой и/или получения квадрата, шестигранника, снятия лысок и т.п.)
+[Русская документация](README.ru.md) · [Wiring](docs/WIRING.md) · [Algorithms](docs/ALGORITHMS.md) · [Validation](docs/VALIDATION.md) · [Changelog](CHANGELOG.md)
 
-### Вспомогательный функционал:
- - Индикация текущих оборотов шпинделя
- - Смена направления вращения заготовки
- - Вращение заготовки в делительной головке (необходимое для настройки, центрирования, проворота и т.п.) 
+## Original hardware, 2020
 
-### Список компонентов, требуемых для полноценного запуска делительной зубофрезерной головы:
- - энкодер
- - УДГ (или четвертая ось для станков с ЧПУ)
- - шаговый двигатель
- - STEP/DIR драйвер управления ШД
- - Arduino Mega или Arduino Uno
- - LCD Keypad Shield
- - питание для драйвера ШД
- - питание для Ардуино, энкодера
+The project was built and tested on a real dividing head in 2020. The original demonstrations show the physical prototype, not validation of the 2026 firmware.
 
-### Порядок настройки и запуска проекта:
-1) Собрать все механические и электронные компоненты вместе
-2) Скачать последнюю версию кода ПО с Github
-3) Прописать параметры вашей конфигурации в скетче для Ардуино.
-4) Загрузить код, скомпилировать программу, залить прошивку в Ардуино
-5) Проверить функционал в работе (нет ли ошибок, неточностей, некорретной работы отдельных элементов)
-6) При необходимости повторять п. 1. - 5. до достижения нужного результата
-7) Собирать все в прочный постоянный защищенный корпус
-8) Использовать в работе
+| Demonstration | Description |
+|---|---|
+| [Rotary indexing (March 3, 2020)](https://www.youtube.com/watch?v=6Hddix6lLtI) | Arduino, motor driver, stepper and dividing head connected; visual indication of rotation. |
+| [Electronic gearing (March 4, 2020)](https://www.youtube.com/watch?v=4xCi7NAoTyo) | Spindle/workpiece synchronization for a 24-tooth gear. |
 
-Перемещение по меню, ввод параметров реализованы на **LCD Keypad Shield**. Доступно пять кнопок (шестая - "Reset", перезагрузка контроллера), нажимая на них задаем нужные параметры. Кнопки **"Вверх"**, **Вниз"** отвечают за выбор пунктов меню, **"Вправо"**, **"Влево"** - уменьшение/увеличение/смена параметра, **"Select"** - запуск/остановка выбранной программы.
+[YouTube playlist](https://www.youtube.com/playlist?list=PLGU7YpRq7NqgEZV2Ci7KP1BjK_WgH-4Qx) · [Original Chipmaker discussion (Russian)](https://www.chipmaker.ru/topic/230293/)
 
-При нарезании шестеренок червячной фрезой скорость вращения заготовки будет подстраиваться под скорость вращения шпинделя в режиме реального времени.
+## Features
 
-### Синхронность вращения (без потери шагов) зависит от:
-1) Разрешения энкодера (количество линий на полный оборот)
-2) Передаточного соотношения в УДГ
-3) Установленном числе микрошагов ШД
-4) Скорости вращения шпинделя
-5) Требуемого числа зубьев на шестеренке
+- Gear hobbing with an exact integer-ratio pulse accumulator (single-start hob, single-channel encoder).
+- Equal-angle indexing (2–360 divisions), exact commanded full-turn closure, maximum quantization error of half a commanded microstep.
+- Jogging and selectable workpiece direction; spindle RPM display.
+- Nonblocking Timer1 STEP generation, bounded electronic-gear queue, overload fault, mutually exclusive modes and debounced buttons.
+- Classic Arduino Uno (ATmega328P) and Mega 2560 board profiles; Mega pin assignments are unchanged from 2020.
 
-Комбинируя и соотнося эти параметры между собой, можно добиться успешного нарезания шестеренки.
+## Hardware
 
-#### Ограничения в электронике, механике
-Учет этих факторов позволит добиться устойчивого сихронного вращения заготовки и шпинделя; избежать брака при нарезении заготовки; исключить пропуск шагов ШД при длительной работе:
- - Быстродействие Ардуино: ограничения частоты обработки сигналов, получаемых от энкодера. 
- - Жесткость и надежность крепления заготовки: смещение детали в процессе обработки приведет к срезанию зубьев червячной фрезой.
- - В процессе нарезания зубьев фрезой возникают ударные нагрузки. При малом крутящем моменте на ШД он может кратковременно останавливаться, вал его может смещаться (соответственно, это приведет к браку).
- - Чем больше нарезаемый модуль и тверже материал заготовки - тем большие нагрузки возникают в системе СПИД.
- - Чем меньше обороты фрезы, тем больше вероятность успешной обработки детали (Ардуино успевает обработать все входящие и исходящие сигналы).
- - Коэффициент редукции на УДГ: чем меньше этот коэффициент, тем более мощный ШД следует применять (для устойчивого удержания заготовки). 
- - Большой коэффициент редукции на УДГ (1:40, как на типовых решениях) позволяет удерживать заготовку от проворота меньшим усилием на ШД. Но, при этом должна возрастать скорость вращения шагового двигателя (упираемся в ограничение частоты обработки сигналов в Ардуино).
- - Максимальная скорость вращения шагового двигателя обычно ограничена 400-600 об./мин.
- - Требуемая скорость вращения ШД падает при увеличении числа нарезаемых зубьев (за один момент времени шаговому двигателю нужно провертуть вал на меньший угол).
+- Arduino Uno R3 or Mega 2560, compatible 16×2 LCD Keypad Shield.
+- Spindle encoder with compatible logic-level output (one rising-edge channel).
+- STEP/DIR/ENABLE motor driver, suitably rated motor and power supply, mechanical dividing head or rotary axis.
+- Appropriate electrical interface, mechanical workholding and independent machine stopping arrangements. See [wiring and commissioning notes](docs/WIRING.md).
 
+## Quick start
 
-Возможно частичное (*без подсоединения энкодера*) использование делительной головы. Нарезание шестеренок в этом случае возможно путем простого деления окружности на части. В случае, когда число требуемых шагов ШД (необходимых для одного полного оборота заготовки) без остатка делится на число частей, на которые делится окружность - то деление будет точным. В случае деления с остатком эта погрешность тем меньше, чем больше передаточное соотношение между ШД и УДГ; чем более мелкий микрошаг выставлен на драйвере.
+1. Read the [wiring notes](docs/WIRING.md). Verify the electrical ratings and ENABLE polarity against the actual driver documentation before connecting it.
+2. Set the motor steps, microstep switches, integer mechanical reduction, encoder pulses/revolution and driver polarity in [Config.h](dividing_device/Config.h). Defaults are 200 × 8 × 1 = 1,600 commanded pulses per workpiece turn and 500 encoder rising edges per spindle turn.
+3. Open [dividing_device.ino](dividing_device/dividing_device.ino) in Arduino IDE; select the classic AVR board, install LiquidCrystal if necessary, compile and upload during safe bench commissioning.
+4. Verify timing, polarity and physical motion without cutting, following the [validation checklist](docs/VALIDATION.md).
 
-### Технические детали (по коду программы):
- - Функция слежения за положением заготовки (в зависимости от получаемых импульсов с энкодера) реализована на прерываниях.
- - При делении окружности на части происходит программное подстраивание, округление числа шагов для достижения полного оборота заготовки (с минимально возможной погрешностью).
- - Управление шагами ШД реализовано путем подачи сигнала STEP на контроллер; скорость вращения (обороты в минуту) зависит от задержек между посылаемыми сигналами (этот параметр настраивается в конфигурации прошивки).
+| LCD Keypad Shield | Function |
+|---|---|
+| UP / DOWN | Select previous / next page while idle |
+| RIGHT / LEFT | Increase / decrease teeth or divisions; change direction on Jog page |
+| SELECT | Start or stop Gear/Jog; advance one index on Index page; stop a moving index; reset a fault |
+| SELECT at N/N | End the completed indexing session and disable the driver |
+| UP / DOWN during index pause | End session and leave the page (driver disabled) |
 
+The driver remains enabled between index movements (including N/N) for holding torque. Cancel, fault or reset may release holding torque. Select is a software control, not an emergency stop. Changing direction or mode while moving is disallowed. Re-establish the mechanical origin after abort, fault, reset or power loss.
 
--------------
+## Mathematics and tests
 
-### Примеры расчетов (для выбора энкодера и связки УДГ с ШД).
+The target for position i of N is rounded i*S/N, where S is commanded steps per workpiece turn. Its successive differences sum to exactly S. Electronic gearing uses a quotient plus integer remainder to request precisely floor(k*S/(E*Z)) steps after k encoder edges, where E is encoder rising edges per spindle turn and Z is the tooth count. Actual commanded pulses may lag while the bounded queue drains.
 
--------------
+Run native C++11 tests (no Arduino required):
 
-##### Пример 1: Расчет минимально возможного количества зубьев в шестерне
-#### 
-**Коэффициент (К)** = "Количество линий энкодера" __*__ "Требуемое количество зубьев в шестерне" __/__ "Количество шагов ШД на один оборот заготовки"
+    bash tests/run.sh
 
-Для устойчивой работы "К" должен быть больше (или равен) **1** (единице). 
-От соотношения **"Количество линий энкодера"** / **"Количество шагов ШД на один оборот заготовки"** зависит минимально возможное количество нарезаемых зубьев. 
+Compile both AVR targets with installed Arduino CLI, AVR core and LiquidCrystal:
 
-**Исходные данные**:
- - Энкодер на 500 линий
- - Число требуемых шагов ШД, для одного полного оборота заготовки = 200 * 4 * 6 = 4800 шагов (*шаговый двигатель - 200 импульсов на оборот; выставлен микрошаг 1:4; соотношение шкивов ШД : УДГ = 1 : 6*)
- - Число нарезаемых зубьев: 30
+    arduino-cli core install arduino:avr
+    arduino-cli lib install LiquidCrystal
+    bash tests/build-arduino.sh
 
-```
-500 * 30 / 4800 = 3.125
-```
-**Выводы**:
- - 3.125 > 1 - это значит, что на 3.125 шага энкодера необходимо сделать 1 (один) шаг ШГ.
- - 3.125 - рациональное число (деление произошло нацело, без остатка в периоде, как, например: 10 / 3 = 3,333333...). Нарезание зубьев будет происходить успешно, без накопления погрешности.
+The native tests passed 2,795 indexing cases and 2,070 gearing cases (99,300,600 encoder ticks), including wrap-safe RPM checks and a simulated firmware run for both pin profiles. See [validation](docs/VALIDATION.md) for what these tests do and do not establish.
 
-В случае необходимости **нарезать 6 зубьев** расчеты будут следующими:
-```
-500 * 6 / 4800 = 0.75
-```
-**Выводы**: 0.75 < 1 - нарезание зубьев не может быть произведено стабильно.
+The original 2020 documentation is preserved [here](docs/README-2020.ru.md) for historical reference; use current instructions instead for v2.
 
--------------
-
-##### Пример 2: Расчет возможности точного (без погрешности) нарезания зубьев заготовки
-#### 
-Чтобы не набегала погрешность при сихронном вращении заготовки и шпинделя - энкодер надо брать кратный количеству шагов ШД на оборот заготовки.
-
-**Исходные данные**:
- - Энкодер на 500 линий
- - Число требуемых шагов ШД, для одного полного оборота заготовки = 200 * 4 * 6 = 4800 шагов
- - Число нарезаемых зубьев: 13
-```
-500 * 13 / 4800 = 1,3541666...
-```
-**Выводы**: 1,3541666... - рациональное число с остатком в периоде. При нарезании шестеренок будет накапливаться погрешность.
-
--------------
-
-##### Пример 3: Изменим передаточное соотношение ШД : УДГ с "1 : 6" на "1 : 2"
-#### 
-**Исходные данные**:
- - Энкодер на 500 линий
- - Число требуемых шагов ШД, для одного полного оборота заготовки = 200 * 4 * 2 = 1600 шагов
- - Число нарезаемых зубьев: 13
-```
-500 * 13 / 1600 = 4.0625
-```
-**Выводы**: 4.0625 - рациональное число (деление произошло нацело, без остатка в периоде). Нарезание зубьев будет происходить успешно, без накопления погрешности.
-
--------------
-
-##### Пример 4: Деление окружности на части
-#### 
-**Исходные данные**: ШД - 200 импульсов на оборот, выставлен микрошаг 1:4, соотношение шкивов ШД : УДГ = 1 : 6.
-Число требуемых шагов ШД, для одного полного оборота заготовки = 200 * 4 * 6 = 4800 шагов
-```
-4800 / 24 = 200
-```
-**Выводы**: 200 - целое число, без остатка. Значит, деление (нарезание зубьев шестерни) будет точным.
-
-Точность зубьев в случае не целых соотношений (например: 17, 19, 27, 35, 49 зубьев) получается с небольшой погрешностью. Эта погрешность тем меньше, чем больше передаточное соотношение между ШД и УДГ; чем более мелкий микрошаг выставлен на драйвере.
-
-----------------
-#### 
-### Ответственность
- -  Использование ПО **"Электронная зубофрезерная делительная голова"** не предполагает каких-либо обязательств со стороны автора.
- -  Автор также не несет ответственности за ущерб, причиненный в результате использования данного ПО.
- - ПО **"Электронная зубофрезерная делительная голова"** поставляется "как есть" в соответствии с принципом "AS IS", общепринятым в международной компьютерной практике. Это означает, что за возникающие в процессе эксплуатации ПО проблемы разработчик ответственности не несет. Однако со стороны разработчика делается все возможное, чтобы подобных проблем не возникало.
-
-
-
+MIT License. Original project © Vladimir Prokhnenko, 2020.

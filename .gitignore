@@ -1,0 +1,8 @@
+# Local Arduino or host output
+build/
+*.elf
+*.hex
+*.eep
+*.o
+*.bin
+.DS_Store
