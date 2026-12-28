@@ -51,7 +51,7 @@ The driver remains enabled between index movements (including N/N) for holding t
 
 ## Mathematics and tests
 
-The target for position i of N is rounded i*S/N, where S is commanded steps per workpiece turn. Its successive differences sum to exactly S. Electronic gearing uses a quotient plus integer remainder to request precisely floor(k*S/(E*Z)) steps after k encoder edges, where E is encoder rising edges per spindle turn and Z is the tooth count. Actual commanded pulses may lag while the bounded queue drains.
+The target for position i of N is rounded `i*S/N`, where S is commanded steps per workpiece turn. Its successive differences sum to exactly S. Electronic gearing uses a quotient plus integer remainder to request precisely `floor(k*S/(E*Z))` steps after k encoder edges, where E is encoder rising edges per spindle turn and Z is the tooth count. Actual commanded pulses may lag while the bounded queue drains.
 
 Run native C++11 tests (no Arduino required):
 
