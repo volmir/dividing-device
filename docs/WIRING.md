@@ -1,20 +1,24 @@
 # Signal wiring and commissioning / Подключение
 
-This is a logical connection diagram, not a universal electrical schematic. Choose the interface according to the actual encoder and driver datasheets. Never connect motor power or incompatible signal voltages to Arduino pins.
+These diagrams show the logical signal connections for the current firmware; the pin blocks do not represent physical header positions. They are not universal electrical schematics. / На схемах указаны логические контакты прошивки, а не физическое расположение разъёмов плат. Choose the interface according to the actual encoder and driver datasheets. Never connect motor power or incompatible signal voltages to Arduino pins.
 
-```mermaid
-flowchart LR
-    SP[Spindle / hob] --> ENC[Encoder channel A]
-    ENC --> IF1[Compatible signal interface]
-    IF1 --> MCU[Arduino Uno R3 or Mega 2560]
-    LCD[16×2 LCD keypad shield] <--> MCU
-    MCU -->|STEP DIR ENABLE| IF2[Compatible driver interface]
-    IF2 --> DRV[Stepper driver]
-    PSU[Rated motor power supply] --> DRV
-    DRV --> M[Stepper motor]
-    M --> RED[Mechanical reduction]
-    RED --> W[Workpiece / dividing head]
-```
+## System overview / Принцип работы
+
+![System architecture and mechanical transmission](images/system-overview.svg)
+
+## Arduino Mega 2560
+
+The Mega configuration preserves the original 2020 signal pin assignments.
+
+![Arduino Mega 2560 logical wiring diagram](images/wiring-mega2560.svg)
+
+## Arduino Uno R3
+
+This configuration is for the classic AVR Uno R3 (ATmega328P), not Uno R4.
+
+![Arduino Uno R3 logical wiring diagram](images/wiring-uno.svg)
+
+## Pin assignment reference / Таблица контактов
 
 | Signal | Mega 2560 (legacy) | Uno R3 | Function |
 |---|---:|---:|---|

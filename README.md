@@ -6,6 +6,12 @@ Arduino-based electronic dividing head for gear hobbing, rotary indexing and man
 
 [Русская документация](README.ru.md) · [Wiring](docs/WIRING.md) · [Algorithms](docs/ALGORITHMS.md) · [Validation](docs/VALIDATION.md) · [Changelog](CHANGELOG.md)
 
+## System architecture
+
+![System architecture of the electronic dividing head](docs/images/system-overview.svg)
+
+Board-specific diagrams: [Arduino Mega 2560](docs/WIRING.md#arduino-mega-2560) · [Arduino Uno R3](docs/WIRING.md#arduino-uno-r3).
+
 ## Original hardware, 2020
 
 The project was built and tested on a real dividing head in 2020. The original demonstrations show the physical prototype, not validation of the 2026 firmware.
