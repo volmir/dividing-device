@@ -6,6 +6,10 @@ constexpr uint32_t MOTOR_FULL_STEPS = 200;
 constexpr uint32_t MICROSTEPS = 8;
 constexpr uint32_t REDUCTION = 1;           // motor turns per workpiece turn
 constexpr uint32_t ENCODER_PULSES = 500;    // rising edges per spindle turn
+// Number of starts (threads) on the hob, selectable in the menu.
+constexpr uint8_t DEFAULT_HOB_STARTS = 1, MIN_HOB_STARTS = 1, MAX_HOB_STARTS = 8;
+static_assert(DEFAULT_HOB_STARTS >= MIN_HOB_STARTS && DEFAULT_HOB_STARTS <= MAX_HOB_STARTS,
+              "Invalid default hob start count");
 constexpr uint16_t MIN_TEETH = 6, MAX_TEETH = 360;
 constexpr uint16_t MIN_PARTS = 2, MAX_PARTS = 360;
 constexpr bool ENABLE_ACTIVE_HIGH = true; // verify the actual driver polarity

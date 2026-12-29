@@ -69,6 +69,27 @@ int main() {
     assert(mockPins[ENABLE_PIN] == (ENABLE_ACTIVE_HIGH ? LOW : HIGH));
     onKey(SELECT_KEY); assert(mode==IDLE);
 
+    // Set K with keys on the dedicated parameter page; SELECT must not move.
+    onKey(NEXT); onKey(NEXT); onKey(NEXT); assert(page == HOB_STARTS_PAGE);
+    assert(hobStarts == 1); onKey(PLUS); onKey(PLUS); assert(hobStarts==3);
+    onKey(SELECT_KEY); assert(mode==IDLE);
+    onKey(PREV); onKey(PREV); onKey(PREV); assert(page==GEAR_PAGE);
+    onKey(SELECT_KEY); settle();
+    assert(mode==GEAR && hobStarts==3);
+    onKey(PLUS); assert(hobStarts==3 && teeth==24);
+    before=mockPulses;
+    for (uint32_t i=0;i<ENCODER_PULSES*teeth;i++) {
+        encoderTick();
+        for (int t=0;t<20;t++) tick();
+    }
+    assert(mockPulses-before == uint64_t(MOTOR_STEPS)*3 && pending==0);
+    onKey(SELECT_KEY); settle(); assert(mode==IDLE);
+    onKey(NEXT); onKey(NEXT); onKey(NEXT);
+    for (unsigned i=0;i<20;i++) onKey(PLUS);
+    assert(hobStarts == MAX_HOB_STARTS);
+    for (unsigned i=0;i<20;i++) onKey(MINUS);
+    assert(hobStarts == MIN_HOB_STARTS);
+
     mockKey=700; assert(pollKey(mockMillis)==NONE);
     mockMillis+=31; assert(pollKey(mockMillis)==SELECT_KEY);
     mockMillis+=1000; assert(pollKey(mockMillis)==NONE);

@@ -20,8 +20,9 @@ static void checkIndex(uint32_t steps, uint16_t parts) {
     ++indexCases;
 }
 
-static void checkRatio(uint32_t numerator, uint32_t denominator, uint32_t count) {
-    uint32_t whole = numerator / denominator;
+static void checkRatio(uint64_t numerator, uint32_t denominator, uint32_t count) {
+    assert(numerator / denominator <= UINT32_MAX);
+    uint32_t whole = static_cast<uint32_t>(numerator / denominator);
     uint32_t remainder = numerator % denominator, phase = 0;
     uint64_t total = 0;
     for (uint32_t i = 1; i <= count; ++i) {
@@ -41,6 +42,17 @@ int main() {
     for (uint32_t s : {1600u, 4800u, 64000u})
         for (uint32_t z = 6; z <= 360; ++z) checkRatio(s, 500u * z, 500u * z);
 
+    // Multi-start hobbing: K physical starts, Z actual tooth count.
+    // Test every K/Z combination and representative complete cycles.
+    for (uint32_t s : {1600u, 4800u, 64000u})
+        for (uint32_t k = 2; k <= 8; ++k)
+            for (uint32_t z = 6; z <= 360; ++z)
+                checkRatio(uint64_t(s) * k, 500u * z, 1000);
+    for (uint32_t k = 2; k <= 8; ++k) {
+        checkRatio(uint64_t(4800) * k, 500u * 24u, 500u * 24u);
+        checkRatio(uint64_t(64000) * k, 500u * 13u, 500u * 13u);
+    }
+    checkRatio(uint64_t(UINT32_MAX) * 8u, UINT32_MAX - 1u, 100000);
     checkRatio(4800, 6500, 650000);
     checkRatio(4800, 3000, 3000);
     checkRatio(UINT32_MAX, UINT32_MAX - 1u, 100000);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0-rc.2 — 2026-12-29
+
+- Select 1–8 hob starts from an idle-only Hob starts menu page; default remains K=1. The Hob screen shows Z, K, commanded direction and spindle RPM; ARM denotes synchronization armed, not measured workpiece motion.
+- Exact multi-start electronic gear: K/Z workpiece/hob ratio, 64-bit setup numerator, unchanged bounded ISR accumulator.
+- Expanded native tests to 9,540 ratios and 106,985,100 encoder edges; tested multi-start operation in both host firmware profiles.
+- Bilingual user guide covering first-time installation, commissioning, indexing and straight-tooth hobbing; links to photographs of the tool and industrial process.
+- Helical gear generation and additional feed-axis synchronization remain outside scope. AVR compilation and hardware validation remain pending.
+
 ## 2.0.0-rc.1 — 2026-12-28
 
 Release candidate; source and native tests, pending AVR builds and physical validation.

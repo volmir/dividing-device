@@ -2,9 +2,9 @@
 
 Arduino-based electronic dividing head for gear hobbing, rotary indexing and manual positioning. A spindle encoder supplies pulses; a STEP/DIR driver turns the workpiece through a mechanical transmission. The controller acts as an electronic gear between the spindle and the workpiece.
 
-**Version 2.0.0-rc.1** — mathematical algorithms and host-side firmware simulations verified. AVR compilation, electrical timing measurements and machine acceptance tests are still required. This is not a safety-rated controller.
+**Version 2.0.0-rc.2** — mathematical algorithms and host-side firmware simulations verified. AVR compilation, electrical timing measurements and machine acceptance tests are still required. This is not a safety-rated controller.
 
-[Русская документация](README.ru.md) · [Wiring](docs/WIRING.md) · [Algorithms](docs/ALGORITHMS.md) · [Validation](docs/VALIDATION.md) · [Changelog](CHANGELOG.md)
+[Русская документация](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Wiring](docs/WIRING.md) · [Algorithms](docs/ALGORITHMS.md) · [Validation](docs/VALIDATION.md) · [Changelog](CHANGELOG.md)
 
 ## System architecture
 
@@ -25,7 +25,7 @@ The project was built and tested on a real dividing head in 2020. The original d
 
 ## Features
 
-- Gear hobbing with an exact integer-ratio pulse accumulator (single-start hob, single-channel encoder).
+- Gear hobbing with an exact integer-ratio pulse accumulator (1–8 hob starts, single-channel encoder; straight-tooth gears).
 - Equal-angle indexing (2–360 divisions), exact commanded full-turn closure, maximum quantization error of half a commanded microstep.
 - Jogging and selectable workpiece direction; spindle RPM display.
 - Nonblocking Timer1 STEP generation, bounded electronic-gear queue, overload fault, mutually exclusive modes and debounced buttons.
@@ -40,6 +40,8 @@ The project was built and tested on a real dividing head in 2020. The original d
 
 ## Quick start
 
+See the [step-by-step user guide](docs/USER_GUIDE.md) for installing the firmware, configuring the drive, indexing and hobbing. The idle **Hob starts** page selects K = 1–8; the Hob screen displays Z and K.
+
 1. Read the [wiring notes](docs/WIRING.md). Verify the electrical ratings and ENABLE polarity against the actual driver documentation before connecting it.
 2. Set the motor steps, microstep switches, integer mechanical reduction, encoder pulses/revolution and driver polarity in [Config.h](dividing_device/Config.h). Defaults are 200 × 8 × 1 = 1,600 commanded pulses per workpiece turn and 500 encoder rising edges per spindle turn.
 3. Open [dividing_device.ino](dividing_device/dividing_device.ino) in Arduino IDE; select the classic AVR board, install LiquidCrystal if necessary, compile and upload during safe bench commissioning.
@@ -48,8 +50,8 @@ The project was built and tested on a real dividing head in 2020. The original d
 | LCD Keypad Shield | Function |
 |---|---|
 | UP / DOWN | Select previous / next page while idle |
-| RIGHT / LEFT | Increase / decrease teeth or divisions; change direction on Jog page |
-| SELECT | Start or stop Gear/Jog; advance one index on Index page; stop a moving index; reset a fault |
+| RIGHT / LEFT | Increase / decrease teeth, divisions or hob starts; change direction on Jog page |
+| SELECT | Arm/stop Hob; start/stop Jog; advance one index or stop a moving index; reset a fault |
 | SELECT at N/N | End the completed indexing session and disable the driver |
 | UP / DOWN during index pause | End session and leave the page (driver disabled) |
 
@@ -57,7 +59,7 @@ The driver remains enabled between index movements (including N/N) for holding t
 
 ## Mathematics and tests
 
-The target for position i of N is rounded `i*S/N`, where S is commanded steps per workpiece turn. Its successive differences sum to exactly S. Electronic gearing uses a quotient plus integer remainder to request precisely `floor(k*S/(E*Z))` steps after k encoder edges, where E is encoder rising edges per spindle turn and Z is the tooth count. Actual commanded pulses may lag while the bounded queue drains.
+The target for position i of N is rounded `i*S/N`, where S is commanded steps per workpiece turn. Its successive differences sum to exactly S. Electronic gearing uses a quotient plus integer remainder to request precisely `floor(k*S*K/(E*Z))` steps after k encoder edges, where E is encoder rising edges per spindle turn Z is the tooth count, and K is the number of hob starts. Actual commanded pulses may lag while the bounded queue drains.
 
 Run native C++11 tests (no Arduino required):
 
@@ -69,7 +71,7 @@ Compile both AVR targets with installed Arduino CLI, AVR core and LiquidCrystal:
     arduino-cli lib install LiquidCrystal
     bash tests/build-arduino.sh
 
-The native tests passed 2,795 indexing cases and 2,070 gearing cases (99,300,600 encoder ticks), including wrap-safe RPM checks and a simulated firmware run for both pin profiles. See [validation](docs/VALIDATION.md) for what these tests do and do not establish.
+The native tests passed 2,795 indexing cases and 9,540 gearing cases (106,985,100 encoder ticks), including wrap-safe RPM checks and a simulated firmware run for both pin profiles. See [validation](docs/VALIDATION.md) for what these tests do and do not establish.
 
 The original 2020 documentation is preserved [here](docs/README-2020.ru.md) for historical reference; use current instructions instead for v2.
 

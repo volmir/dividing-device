@@ -1,5 +1,5 @@
 // Electronic dividing head / electronic gear controller
-// Original project: Vladimir Prokhnenko (2020). Version 2.0.0-rc.1 (2026).
+// Original project: Vladimir Prokhnenko (2020). Version 2.0.0-rc.2 (2026).
 // MIT License; see LICENSE. Candidate firmware: bench validation required.
 #include <Arduino.h>
 #include <LiquidCrystal.h>
@@ -22,7 +22,7 @@ constexpr uint8_t KEYPAD_PIN = A0;
 LiquidCrystal lcd(8, 9, 4, 5, 6, 7);
 
 enum Mode : uint8_t { IDLE, GEAR, INDEX, JOG, FAULT };
-enum Page : uint8_t { GEAR_PAGE, INDEX_PAGE, JOG_PAGE };
+enum Page : uint8_t { GEAR_PAGE, INDEX_PAGE, JOG_PAGE, HOB_STARTS_PAGE };
 enum Key : uint8_t { NONE, SELECT_KEY, PREV, NEXT, PLUS, MINUS };
 volatile Mode mode = IDLE;
 volatile uint32_t encoderCount = 0;
@@ -33,6 +33,7 @@ volatile uint8_t waitTicks = 0, periodTicks = START_PERIOD, rampCounter = 0;
 
 Page page = GEAR_PAGE;
 uint16_t teeth = 24, parts = 4, indexPosition = 0;
+uint8_t hobStarts = DEFAULT_HOB_STARTS;
 bool indexSession = false, clockwise = true;
 uint32_t lastRpmTime = 0, lastEncoderCount = 0, spindleRpm = 0;
 uint32_t lastDisplay = 0;
@@ -132,8 +133,11 @@ void stopMotion() {
 
 void startGear() {
     const uint32_t denominator = ENCODER_PULSES * uint32_t(teeth);
-    const uint32_t whole = MOTOR_STEPS / denominator;
-    const uint32_t remainder = MOTOR_STEPS % denominator;
+    // Workpiece turns K/Z per hob revolution (straight-tooth gear).
+    // Only the setup division uses 64-bit arithmetic; the encoder ISR is unchanged.
+    const uint64_t numerator = uint64_t(MOTOR_STEPS) * hobStarts;
+    const uint64_t whole = numerator / denominator;
+    const uint32_t remainder = static_cast<uint32_t>(numerator % denominator);
     // A single encoder edge must not exceed the entire pending-step budget.
     if (whole > GEAR_BACKLOG_LIMIT ||
         (whole == GEAR_BACKLOG_LIMIT && remainder)) {
@@ -143,7 +147,7 @@ void startGear() {
     driver(true);
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
         pending = 0;
-        gearWhole = whole;
+        gearWhole = static_cast<uint32_t>(whole);
         gearRemainder = remainder;
         gearDenominator = denominator;
         gearPhase = 0;
@@ -230,7 +234,7 @@ void onKey(Key key) {
     if (key == PREV || key == NEXT) {
         if (indexSession) stopMotion();
         if (key == PREV && page > GEAR_PAGE) page = static_cast<Page>(page - 1);
-        if (key == NEXT && page < JOG_PAGE) page = static_cast<Page>(page + 1);
+        if (key == NEXT && page < HOB_STARTS_PAGE) page = static_cast<Page>(page + 1);
     } else if (key == SELECT_KEY) {
         // Do not restart until a prior aborted pulse has returned low.
         if (stepHigh) return;
@@ -239,12 +243,15 @@ void onKey(Key key) {
             if (indexSession && indexPosition == parts) stopMotion();
             else startIndex();
         }
-        else startJog();
+        else if (page == JOG_PAGE) startJog();
+        // HOB_STARTS_PAGE is an idle-only parameter page, not a motion mode.
     } else if (key == PLUS || key == MINUS) {
         if (indexSession) return; // Finish/cancel the cycle before changing parts.
         if (page == GEAR_PAGE) teeth = adjusted(teeth, MIN_TEETH, MAX_TEETH, key);
         else if (page == INDEX_PAGE) parts = adjusted(parts, MIN_PARTS, MAX_PARTS, key);
-        else {
+        else if (page == HOB_STARTS_PAGE) {
+            hobStarts = static_cast<uint8_t>(adjusted(hobStarts, MIN_HOB_STARTS, MAX_HOB_STARTS, key));
+        } else {
             clockwise = !clockwise;
             digitalWrite(DIR_PIN, clockwise == CW_HIGH ? HIGH : LOW);
         }
@@ -270,16 +277,19 @@ void render() {
         return;
     }
     if (page == GEAR_PAGE) {
-        snprintf(first, sizeof(first), "Gear:%s %4lu", current == GEAR ? "ON " : "OFF",
+        snprintf(first, sizeof(first), "Hob:%s %4luRPM", current == GEAR ? "ARM" : "OFF",
                  static_cast<unsigned long>(spindleRpm > 9999 ? 9999 : spindleRpm));
-        snprintf(second, sizeof(second), "Teeth: %3u", unsigned(teeth));
+        snprintf(second, sizeof(second), "Z:%3u K:%u %s", unsigned(teeth), unsigned(hobStarts), clockwise ? "CW" : "CCW");
     } else if (page == INDEX_PAGE) {
         snprintf(first, sizeof(first), "Index: %s", current == INDEX ? "MOVING" :
                  indexSession ? "READY" : "OFF");
         snprintf(second, sizeof(second), "Parts:%3u/%3u", unsigned(indexPosition), unsigned(parts));
-    } else {
+    } else if (page == JOG_PAGE) {
         snprintf(first, sizeof(first), "Jog: %s", current == JOG ? "ON" : "OFF");
         snprintf(second, sizeof(second), "Direction: %s", clockwise ? "CW" : "CCW");
+    } else {
+        snprintf(first, sizeof(first), "Hob starts: %u", unsigned(hobStarts));
+        snprintf(second, sizeof(second), "LEFT - RIGHT +");
     }
     writeRow(0, first);
     writeRow(1, second);
