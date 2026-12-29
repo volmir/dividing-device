@@ -1,5 +1,5 @@
 // Electronic dividing head / electronic gear controller
-// Original project: Vladimir Prokhnenko (2020). Version 2.0.0-rc.2 (2026).
+// Original project: Vladimir Prokhnenko (2020). Version 2.0.0-rc.3 (2026).
 // MIT License; see LICENSE. Candidate firmware: bench validation required.
 #include <Arduino.h>
 #include <LiquidCrystal.h>
@@ -34,7 +34,9 @@ volatile uint8_t waitTicks = 0, periodTicks = START_PERIOD, rampCounter = 0;
 Page page = GEAR_PAGE;
 uint16_t teeth = 24, parts = 4, indexPosition = 0;
 uint8_t hobStarts = DEFAULT_HOB_STARTS;
-bool indexSession = false, clockwise = true;
+bool indexSession = false, indexAborted = false, indexEndRequested = false;
+Page indexExitPage = INDEX_PAGE;
+bool clockwise = true;
 uint32_t lastRpmTime = 0, lastEncoderCount = 0, spindleRpm = 0;
 uint32_t lastDisplay = 0;
 char previousRow[2][17] = {{0}, {0}};
@@ -127,6 +129,9 @@ void stopMotion() {
     }
     driver(false);
     indexSession = false;
+    indexAborted = false;
+    indexEndRequested = false;
+    indexExitPage = INDEX_PAGE;
     indexPosition = 0;
     displayDirty = true;
 }
@@ -156,11 +161,34 @@ void startGear() {
     }
 }
 
-void startIndex() {
-    if (!indexSession) {
-        indexSession = true;
-        indexPosition = 0;
+// Arm the current position as relative zero without generating STEP pulses.
+void armIndex() {
+    indexSession = true;
+    indexAborted = false;
+    indexEndRequested = false;
+    indexPosition = 0;
+    driver(true);
+}
+
+// An interrupted move has no valid commanded index. Stop pulses immediately,
+// keep ENABLE asserted, and require explicit release before a new cycle.
+void abortIndex() {
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        mode = IDLE;
+        pending = 0;
+        indexDone = false;
     }
+    indexAborted = true;
+    displayDirty = true;
+}
+
+void requestIndexEnd(Page destination) {
+    indexExitPage = destination;
+    indexEndRequested = true;
+    displayDirty = true;
+}
+
+void startIndex() {
     uint32_t count = motion::segment(MOTOR_STEPS, parts, indexPosition);
     driver(true);
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
@@ -228,25 +256,44 @@ void onKey(Key key) {
         return;
     }
     if (current != IDLE) {
-        if (key == SELECT_KEY) stopMotion();
+        if (key == SELECT_KEY) {
+            if (current == INDEX) abortIndex();
+            else stopMotion();
+        }
         return; // Cannot change direction, parameters or mode while moving.
     }
+    if (indexSession) {
+        // While an index session owns the driver, no other page or settings
+        // change can release it accidentally. Explicit confirmation is required.
+        if (indexEndRequested) {
+            if (key == SELECT_KEY && !stepHigh) {
+                Page destination = indexExitPage;
+                stopMotion();
+                page = destination;
+            } else if (key == MINUS) {
+                indexEndRequested = false; // Cancel without dropping ENABLE.
+                displayDirty = true;
+            }
+        } else if (key == PREV || key == NEXT) {
+            requestIndexEnd(key == PREV ? GEAR_PAGE : JOG_PAGE);
+        } else if (key == SELECT_KEY && !stepHigh) {
+            if (indexAborted || indexPosition == parts) requestIndexEnd(INDEX_PAGE);
+            else startIndex();
+        }
+        displayDirty = true;
+        return;
+    }
     if (key == PREV || key == NEXT) {
-        if (indexSession) stopMotion();
         if (key == PREV && page > GEAR_PAGE) page = static_cast<Page>(page - 1);
         if (key == NEXT && page < HOB_STARTS_PAGE) page = static_cast<Page>(page + 1);
     } else if (key == SELECT_KEY) {
         // Do not restart until a prior aborted pulse has returned low.
         if (stepHigh) return;
         if (page == GEAR_PAGE) startGear();
-        else if (page == INDEX_PAGE) {
-            if (indexSession && indexPosition == parts) stopMotion();
-            else startIndex();
-        }
+        else if (page == INDEX_PAGE) armIndex();
         else if (page == JOG_PAGE) startJog();
         // HOB_STARTS_PAGE is an idle-only parameter page, not a motion mode.
     } else if (key == PLUS || key == MINUS) {
-        if (indexSession) return; // Finish/cancel the cycle before changing parts.
         if (page == GEAR_PAGE) teeth = adjusted(teeth, MIN_TEETH, MAX_TEETH, key);
         else if (page == INDEX_PAGE) parts = adjusted(parts, MIN_PARTS, MAX_PARTS, key);
         else if (page == HOB_STARTS_PAGE) {
@@ -281,9 +328,22 @@ void render() {
                  static_cast<unsigned long>(spindleRpm > 9999 ? 9999 : spindleRpm));
         snprintf(second, sizeof(second), "Z:%3u K:%u %s", unsigned(teeth), unsigned(hobStarts), clockwise ? "CW" : "CCW");
     } else if (page == INDEX_PAGE) {
-        snprintf(first, sizeof(first), "Index: %s", current == INDEX ? "MOVING" :
-                 indexSession ? "READY" : "OFF");
-        snprintf(second, sizeof(second), "Parts:%3u/%3u", unsigned(indexPosition), unsigned(parts));
+        if (indexEndRequested) {
+            snprintf(first, sizeof(first), "RELEASE HOLD?");
+            snprintf(second, sizeof(second), "SEL:YES LEFT:NO");
+        } else if (indexAborted) {
+            snprintf(first, sizeof(first), "INDEX ABORTED");
+            snprintf(second, sizeof(second), "HOLD SEL:END");
+        } else if (!indexSession) {
+            snprintf(first, sizeof(first), "INDEX N=%u %s", unsigned(parts), clockwise ? "CW" : "CCW");
+            snprintf(second, sizeof(second), "SEL: HOLD ZERO");
+        } else {
+            // Both rows fit a 16x2 LCD even at 360/360.
+            unsigned target = unsigned(indexPosition) + (current == INDEX ? 1u : 0u);
+            snprintf(first, sizeof(first), "INDEX %u/%u", target, unsigned(parts));
+            snprintf(second, sizeof(second), "%s", current == INDEX ? "MOVING SEL:STOP" :
+                     indexPosition == parts ? "DONE SEL:END" : "HOLD SEL:NEXT");
+        }
     } else if (page == JOG_PAGE) {
         snprintf(first, sizeof(first), "Jog: %s", current == JOG ? "ON" : "OFF");
         snprintf(second, sizeof(second), "Direction: %s", clockwise ? "CW" : "CCW");
@@ -321,7 +381,7 @@ void loop() {
     if (completed) {
         ++indexPosition;
         // Keep driver enabled at every index, including the final position.
-        // Select at N/N or leave the page to end the session and release it.
+        // Only a confirmed end request releases the driver.
         displayDirty = true;
     }
     if (mode == FAULT) {

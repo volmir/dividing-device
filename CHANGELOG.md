@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-rc.3 — 2026-12-29
+
+- Index starts by enabling the driver at relative zero without issuing STEP pulses; Select then advances one division at a time.
+- LCD identifies HOLD, MOVING, DONE and ABORTED with contextual key hints and a dedicated release confirmation screen.
+- Navigating away or ending at N/N requires explicit confirmation before dropping ENABLE; LEFT cancels. An interrupted index stops new pulses, preserves the enable command and invalidates the position until the session ends.
+- Expanded host firmware tests for zero arming, exact completed pulse count, screen states, abort, cancelled and confirmed release on both board profiles; updated user guides. AVR and hardware validation remain pending.
+
 ## 2.0.0-rc.2 — 2026-12-29
 
 - Select 1–8 hob starts from an idle-only Hob starts menu page; default remains K=1. The Hob screen shows Z, K, commanded direction and spindle RPM; ARM denotes synchronization armed, not measured workpiece motion.

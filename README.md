@@ -2,7 +2,7 @@
 
 Arduino-based electronic dividing head for gear hobbing, rotary indexing and manual positioning. A spindle encoder supplies pulses; a STEP/DIR driver turns the workpiece through a mechanical transmission. The controller acts as an electronic gear between the spindle and the workpiece.
 
-**Version 2.0.0-rc.2** — mathematical algorithms and host-side firmware simulations verified. AVR compilation, electrical timing measurements and machine acceptance tests are still required. This is not a safety-rated controller.
+**Version 2.0.0-rc.3** — mathematical algorithms and host-side firmware simulations verified. AVR compilation, electrical timing measurements and machine acceptance tests are still required. This is not a safety-rated controller.
 
 [Русская документация](README.ru.md) · [User guide](docs/USER_GUIDE.md) · [Wiring](docs/WIRING.md) · [Algorithms](docs/ALGORITHMS.md) · [Validation](docs/VALIDATION.md) · [Changelog](CHANGELOG.md)
 
@@ -51,11 +51,12 @@ See the [step-by-step user guide](docs/USER_GUIDE.md) for installing the firmwar
 |---|---|
 | UP / DOWN | Select previous / next page while idle |
 | RIGHT / LEFT | Increase / decrease teeth, divisions or hob starts; change direction on Jog page |
-| SELECT | Arm/stop Hob; start/stop Jog; advance one index or stop a moving index; reset a fault |
-| SELECT at N/N | End the completed indexing session and disable the driver |
-| UP / DOWN during index pause | End session and leave the page (driver disabled) |
+| SELECT | Arm/stop Hob; start/stop Jog; hold relative zero, advance one index or abort a moving index; reset a fault |
+| SELECT at DONE or ABORTED | Request end of indexing session |
+| UP / DOWN during index pause | Request end of session and page change |
+| Release confirmation | SELECT releases the driver; LEFT cancels and preserves holding |
 
-The driver remains enabled between index movements (including N/N) for holding torque. Cancel, fault or reset may release holding torque. Select is a software control, not an emergency stop. Changing direction or mode while moving is disallowed. Re-establish the mechanical origin after abort, fault, reset or power loss.
+The first Select on Index commands ENABLE without a STEP pulse and defines relative zero. The driver remains enabled between index movements (including N/N) and after an aborted index; an aborted position cannot be resumed. A confirmed release, fault, reset or power loss can remove holding torque. Select is a software control, not an emergency stop. Changing direction or mode while moving is disallowed. Re-establish the mechanical origin after abort, fault, reset or power loss.
 
 ## Mathematics and tests
 

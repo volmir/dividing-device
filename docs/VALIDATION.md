@@ -1,6 +1,6 @@
 # Validation and release status
 
-Firmware candidate: 2.0.0-rc.2. Original demonstrations are from March 2020. The following results refer to the 2026 rewrite unless otherwise noted.
+Firmware candidate: 2.0.0-rc.3. Original demonstrations are from March 2020. The following results refer to the 2026 rewrite unless otherwise noted.
 
 ## Reproducible host checks
 
@@ -17,7 +17,7 @@ Run bash tests/run.sh with a standard C++11 compiler. The test scripts use tempo
 | Measured pulse widths, frequency, encoder capture rate, overload | NOT RUN |
 | Physical positional accuracy, hobbing, torque, acceleration | NOT RUN |
 
-The firmware simulation uses Arduino/AVR stubs, manual timer callbacks, a virtual pin array and a virtual keypad. It checks pulse counts, mode locking, indexing, jogging, cancellation, overload detection, hold behavior, no Select auto-repeat, K selection and a complete three-start gearing test on both pin profiles. It is not AVR emulation and does not model real interrupt jitter or concurrent execution. No measured hardware performance is claimed.
+The firmware simulation uses Arduino/AVR stubs, manual timer callbacks, a virtual pin array and a virtual keypad. It checks pulse counts, mode locking, indexing, zero arming without STEP commands, LCD states including 360/360, explicit release confirmation/cancellation, abort with hold and invalidated position, jogging, overload detection, no Select auto-repeat, K selection and a complete three-start gearing test on both pin profiles. It is not AVR emulation and does not model real interrupt jitter or concurrent execution. No measured hardware performance is claimed.
 
 ## AVR builds
 
@@ -33,7 +33,7 @@ Use a safely isolated bench setup without cutting or an exposed rotating tool. V
 - [ ] Measure maximum sustainable encoder and step rates for the actual board; report margins and firmware revision.
 - [ ] Verify overload causes no further STEP rising edges, driver stops as designed, and reset requires a new origin.
 - [ ] Verify single- and multi-start synchronization with the actual hob, correct physical rotation direction and mechanical setup, without cutting first.
-- [ ] Verify every mode and stop action, including pause/hold at N/N, cancellation, reset and power interruption.
+- [ ] Verify every mode and stop action, including zero arming, pause/hold at N/N, explicit release confirmation/cancellation, abort with commanded hold, reset and power interruption.
 - [ ] Measure index closure and positional error independently with suitable metrology.
 - [ ] Evaluate acceleration and torque margins at the chosen microstep/reduction settings without load, then under professionally controlled conditions.
 - [ ] Validate a controlled manufacturing process with calibrated measurements only after the above tests pass.

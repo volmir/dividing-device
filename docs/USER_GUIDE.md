@@ -1,6 +1,6 @@
 # User guide
 
-Version 2.0.0-rc.2 · [Русский](USER_GUIDE.ru.md) · [Wiring](WIRING.md) · [Validation](VALIDATION.md)
+Version 2.0.0-rc.3 · [Русский](USER_GUIDE.ru.md) · [Wiring](WIRING.md) · [Validation](VALIDATION.md)
 
 The controller supports two primary modes: discrete equal-angle indexing and continuous electronic gearing for hobbing straight-tooth gears. Jog is an auxiliary positioning mode.
 
@@ -49,11 +49,11 @@ ENCODER_PULSES is not necessarily the encoder's quadrature ×4 count: only chann
 | Page | LEFT / RIGHT | SELECT |
 |---|---|---|
 | Hob | Teeth Z (6–360) | Arm / stop synchronization |
-| Index | Divisions N (2–360) | Next index; abort a moving index; end session at N/N |
+| Index | Set N (2–360) before arming | Hold relative zero; next index; abort motion; request end at DONE or ABORTED |
 | Jog | Toggle CW/CCW with either key | Start / stop rotation |
 | Hob starts | Hob starts K (1–8) | No motion |
 
-UP/DOWN change pages while idle. Parameter changes are locked during movement; Select aborts motion. Leaving an Index session while paused releases the driver's enable. Reset loses position and menu settings; K defaults to DEFAULT_HOB_STARTS.
+UP/DOWN change pages while idle. During an Index session, they request confirmation before releasing the driver or leaving the page. Select confirms release, LEFT cancels the request. Parameters are locked during active sessions; Select aborts motion. Reset loses position and menu settings; K defaults to DEFAULT_HOB_STARTS.
 
 ## 4. Equal-angle indexing (Index)
 
@@ -61,11 +61,23 @@ Use for equal angular positions, circumferential holes, polygons or gear cutting
 
 1. Secure the workpiece, establish the initial position and choose the direction on Jog.
 2. Select Index and set N; e.g., N = 24 gives 15° spacing.
-3. With the spindle stopped and the tool safely clear, release the rotary-axis lock if equipped. Press Select to move to the first target. Wait for READY and verify position.
-4. For cutting, use a mechanical axis lock adequate for the cutting loads. Stepper holding torque is supplementary and not a guaranteed mechanical lock.
-5. After machining, withdraw the tool, stop the spindle, safely release the axis lock and press Select for the next index. Repeat until N/N.
+3. With the spindle stopped and the tool safely clear, press Select at SEL: HOLD ZERO. The controller commands ENABLE and defines the current position as relative zero (0/N), without sending any STEP pulse. Verify the actual position after energizing; a motor may settle mechanically when current is applied.
+4. For cutting, use a mechanical axis lock adequate for the cutting loads. Stepper holding torque is supplementary and not a guaranteed mechanical lock. The initial position 0/N can be machined.
+5. After machining, withdraw the tool, stop the spindle, safely release the axis lock and press Select for the next index. Wait for HOLD and verify position before machining. Repeat as needed.
+6. At N/N the screen displays DONE and the driver stays enabled. N is the original zero; if already machined, do not machine it again. With the axis safely secured, press Select to request release, then Select again to confirm (LEFT cancels).
 
-In the current firmware the first Select immediately commands a move. When machining positions 1…N, N is the original zero; if the zero was already machined, do not machine it twice. The driver remains enabled at READY and N/N if configured and wired correctly. Select at N/N ends the session and disables it. Cancellation, reset, fault or loss of supply can remove holding torque; re-establish the mechanical origin.
+### Index display and controls
+
+| Display (example N=24) | Meaning / action |
+|---|---|
+| INDEX N=24 CW / SEL: HOLD ZERO | Select commands hold at relative zero without a STEP pulse |
+| INDEX 0/24 / HOLD SEL:NEXT | Hold commanded; Select advances one index |
+| INDEX 1/24 / MOVING SEL:STOP | Moving toward target 1; Select aborts |
+| INDEX 24/24 / DONE SEL:END | Full turn completed; hold remains commanded |
+| INDEX ABORTED / HOLD SEL:END | Motion interrupted, position invalid; no further indexing until session ends |
+| RELEASE HOLD? / SEL:YES LEFT:NO | Select releases the driver; LEFT cancels and continues holding |
+
+UP/DOWN while holding requests release and a page change; the page stays unchanged until confirmation. During motion, Select stops new STEP pulses and retains ENABLE, but invalidates the logical position; the last active pulse is completed. Abort does not guarantee a physically safe stop: use independent machine stopping arrangements. Do not resume a canceled movement. After confirmed release, interruption, reset, fault or loss of supply, verify and re-establish the mechanical origin as necessary. HOLD only indicates the enable command, not measured shaft position or holding torque.
 
 The positions distribute whole pulses evenly. The commanded sum over a full turn is S, with at most half a commanded microstep of position quantization error. Backlash, compliance, microstep nonlinearity and missed steps are not compensated.
 
